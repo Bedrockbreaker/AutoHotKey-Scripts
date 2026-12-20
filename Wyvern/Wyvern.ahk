@@ -7,6 +7,7 @@
 #Include <Media>
 #Include <Serializer>
 #Include <ShinsImageScanClass>
+#include <WatchFolder>
 #SingleInstance
 
 A_WorkingDir := A_MyDocuments . "\AutoHotkey"
@@ -16,8 +17,6 @@ A_MaxHotkeysPerInterval := 200 ; Specifically for volume controls
 autoclick := false
 replPID := -1
 doColorPick := false
-blockMouseG9 := false
-rdpDisplayMode := false
 AudioDevices := { ; name: id
 	Game: "SteelSeries Sonar - Gaming (SteelSeries Sonar Virtual Audio Device)",
 	Chat: "SteelSeries Sonar - Chat (SteelSeries Sonar Virtual Audio Device)",
@@ -26,22 +25,27 @@ AudioDevices := { ; name: id
 
 A_TrayMenu.Insert("1&", "Clear REPL PID", clearReplPID)
 A_TrayMenu.Insert("2&", "Open Node REPL", openNodeREPL)
-A_TrayMenu.Insert("3&") ; Insert a horizontal separator
-A_TrayMenu.Insert("4&", "Toggle RDP Display Settings", toggleRDPDisplaySettings)
-A_TrayMenu.Insert("5&") ; Insert a horizontal separator
-A_TrayMenu.Insert("6&", "Run MC Server", (*) => Run(A_WorkingDir . "\minecraft\run_server.exe"))
-A_TrayMenu.Insert("7&", "Init MC Git Repo", (*) => Run(A_WorkingDir . "\minecraft\init_git.exe"))
-A_TrayMenu.Insert("8&") ; Insert a horizontal separator
-A_TrayMenu.Insert("9&", "Edit Wyvern", editWyvern)
+A_TrayMenu.Insert("3&", "Open OSK", openOSK)
+A_TrayMenu.Insert("4&") ; Insert a horizontal separator
+A_TrayMenu.Insert("5&", "Toggle RDP Display Settings", toggleRDPDisplaySettings)
+A_TrayMenu.Insert("6&") ; Insert a horizontal separator
+A_TrayMenu.Insert("7&", "Run MC Server", (*) => Run(A_WorkingDir . "\minecraft\run_server.exe"))
+A_TrayMenu.Insert("8&", "Init MC Git Repo", (*) => Run(A_WorkingDir . "\minecraft\init_git.exe"))
+A_TrayMenu.Insert("9&") ; Insert a horizontal separator
+A_TrayMenu.Insert("10&", "Edit Wyvern", editWyvern)
+A_TrayMenu.Insert("11&", "Keyboard History", (*) => KeyHistory())
 
 Serializer.Serialized("rgbProfIndex", &rgbProfIndex, -1)
 Serializer.Serialized("rgbOverlayFlags", &rgbOverlayFlags, 0)
 Serializer.Serialized("blackout", &blackout, false)
 Serializer.Serialized("wanikaniLastVisited", &wanikaniLastVisited, "2000") ; Defaults to the year 2000
 Serializer.Serialized("wanikaniLastReminder", &wanikaniLastReminder, "2000")
+Serializer.Serialized("rdpDisplayMode", &rdpDisplayMode, false)
+Serializer.Serialized("unityProjectTabDocked", &unityProjectTabDocked, true)
 ;SetTimer(scheduler, 60000)
 updateRGBProfile()
-closeLiveCodingConsole()
+setRDPDisplaySettings()
+; closeLiveCodingConsole()
 return
 
 :*?:`:flushed`:::😳
@@ -91,12 +95,12 @@ $F24:: {
 	if (WinActive("ahk_exe code.exe")) {
 		Send("{F24}")
 	} else {
-		MouseGetPos(,, &hoveredWindow)
+		MouseGetPos(, , &hoveredWindow)
 		if (WinGetProcessName(hoveredWindow) == "Code.exe") {
 			WinActivate(hoveredWindow)
 			Send("{F24}")
 		} else {
-			Run("cmd /c code",, "Hide")
+			Run("cmd /c code", , "Hide")
 		}
 	}
 }
@@ -138,6 +142,10 @@ openNodeREPL(*) {
 	}
 }
 
+openOSK(*) {
+	Run("C:\Windows\System32\osk.exe")
+}
+
 ; G5: Open default terminal at desktop
 F21:: {
 	Run("wt -d " . A_Desktop)
@@ -169,9 +177,15 @@ F19:: {
 #MaxThreadsPerHotkey 2
 F20:: {
 	global autoclick := !autoclick
-	clicker({delay: 10, left: true, num: 0, shift: false})
+	clicker({ delay: 10, left: true, num: 0, shift: false })
 }
 #MaxThreadsPerHotkey 1
+
+#HotIf WinActive("ahk_exe javaw.exe")
+CapsLock:: {
+	; noop
+}
+#HotIf
 
 ; G-Shift + Mouse Battery (G-Shift + Mouse G9): Color picker
 *F18:: {
@@ -196,12 +210,12 @@ F20:: {
 		Loop (radius * 2 + 1) {
 			x := A_Index
 			; Add a square progress bar for each pixel in the picker
-			pixel := picker.AddProgress("x" . (pixelSize * (x-1)) . " y" . (pixelSize * (y-1)) . " w" . (pixelSize) . " h" . (pixelSize) . " vPixel" . x . "_" . y)
+			pixel := picker.AddProgress("x" . (pixelSize * (x - 1)) . " y" . (pixelSize * (y - 1)) . " w" . (pixelSize) . " h" . (pixelSize) . " vPixel" . x . "_" . y)
 			pixel.Value := 100
 			pixel.Opt("+Background000000")
 		}
 	}
-	picker["Pixel" . (radius+1) . "_" . (radius+1)].Opt("+BackgroundFF0000")
+	picker["Pixel" . (radius + 1) . "_" . (radius + 1)].Opt("+BackgroundFF0000")
 
 	Loop {
 		if (!doColorPick) {
@@ -211,7 +225,7 @@ F20:: {
 			break
 		}
 
-		MouseGetPos(&mouseX, &mouseY,, &hoveredWinHWND, 2)
+		MouseGetPos(&mouseX, &mouseY, , &hoveredWinHWND, 2)
 
 		; Scan
 		scanner.Update(-offsetX, 0)
@@ -227,7 +241,7 @@ F20:: {
 				y := A_Index
 				Loop (radius * 2 + 1) {
 					x := A_Index
-					picker["Pixel" . x . "_" . y].Opt("+c" . Format("{:x}",scanner.GetPixel(mouseX + x - radius - 1 + offsetX, mouseY + y - radius - 1, true)))
+					picker["Pixel" . x . "_" . y].Opt("+c" . Format("{:x}", scanner.GetPixel(mouseX + x - radius - 1 + offsetX, mouseY + y - radius - 1, true)))
 				}
 			}
 		}
@@ -250,7 +264,7 @@ F20:: {
 		if (!GetKeyState("Shift") || A_Index == 1)
 			picker.Show("x" . pickerX . " y" . pickerY . " NA")
 
-		Sleep(1000/30) ; 30 FPS
+		Sleep(1000 / 30) ; 30 FPS
 	}
 }
 
@@ -287,9 +301,23 @@ F20:: {
 		return
 	}
 
-	switch(windowExe) {
-		case "Discord.exe", "ms-teams.exe":
+	switch (windowExe) {
+		case "Discord.exe", "ms-teams.exe", "localsend_app.exe", "prismlauncher.exe", "Unity Hub.exe":
 			WinClose("ahk_exe " . windowExe)
+		case "brave.exe":
+			MouseGetPos(, &mouseY)
+			if (mouseY < 40) {
+				Send("{MButton}")
+				return
+			}
+			Send("^w")
+		case "Code.exe":
+			MouseGetPos(, &mouseY)
+			if (mouseY >= 35 && mouseY < 70) {
+				Send("{MButton}")
+				return
+			}
+			Send("^w")
 		default:
 			Send("^w")
 	}
@@ -299,10 +327,20 @@ F20:: {
 ~+F14:: {
 	windowExe := activateHoveredWindow()
 
-	switch(windowExe) {
+	switch (windowExe) {
 		case "UnrealEditor.exe":
 			Send("^!w")
 	}
+}
+
+; Ctrl+DPI down (Mouse G7)
+~^F14:: {
+	quickPickMenu := Menu()
+	quickPickMenu.Add("Discord", (*) => Run(A_AppData . "\..\Local\Discord\Update.exe --processStart Discord.exe"))
+	quickPickMenu.Add("LocalSend", (*) => Run("C:\Program Files\LocalSend\localsend_app.exe"))
+	quickPickMenu.Add("Node REPL", openNodeREPL)
+	; quickPickMenu.Add("OSK", openOSK)
+	quickPickMenu.Show()
 }
 
 ; Tap Mouse Battery (Mouse G9)
@@ -318,26 +356,57 @@ F20:: {
 
 	releasedBeforeTimeout := KeyWait("F15", "L T0.2")
 	if (releasedBeforeTimeout) {
-		switch(windowExe) {
+		switch (windowExe) {
 			case "Code.exe":
-				Send("{F5}")
+				Send("^n")
 			case "explorer.exe":
 				Send("!{Up}")
+			case "Unity.exe":
+				MouseGetPos(, , , &hoveredControlClassNN)
+				controlName := ControlGetText(hoveredControlClassNN, "ahk_exe " . windowExe)
+				if (controlName == "UnityEditor.ProjectBrowser") {
+					ControlSend("{BackSpace}", hoveredControlClassNN, "ahk_exe " . windowExe) ; Move to parent folder
+				}
 			default:
 				Send("^t")
 		}
 	} else {
-		switch(windowExe) {
+		switch (windowExe) {
 			case "brave.exe":
 				Send("{F5}")
 			case "Code.exe":
-				Send("^+{F5}")
+				Send("^r")
 			case "explorer.exe":
 				Send("^n")
 			case "UnrealEditor.exe":
 				Send("^!+p")
 		}
 		KeyWait("F15", "L")
+	}
+}
+
+; Mouse Extra 1: Backspace in Minecraft
+~XButton1:: {
+	if (WinGetProcessName("A") == "javaw.exe") {
+		Send("{Backspace Down}")
+		Sleep(100)
+		Send("{Backspace Up}")
+	}
+}
+
+; ^.: AppsKey (context menu), except default for vscode
+^.:: {
+	windowExe := WinGetProcessName("A")
+
+	if (windowExe == "Code.exe") {
+		ControlSend("^.", , "ahk_exe Code.exe")
+		KeyWait(".", "L")
+		return
+	}
+
+	switch (windowExe) {
+		default:
+			Send("{AppsKey}")
 	}
 }
 
@@ -364,7 +433,7 @@ $^v:: {
 ; Pause/Break: Restart Artemis
 Pause:: {
 	DetectHiddenWindows(true)
-	Run(A_ComSpec . " /c node `"" . A_WorkingDir . "\Artemis Interface\shutdown.js`"",, "Hide")
+	Run(A_ComSpec . " /c node `"" . A_WorkingDir . "\Artemis Interface\shutdown.js`"", , "Hide")
 	WinWaitClose("ahk_exe C:\Program Files\Artemis\Artemis.UI.Windows.exe")
 	Run(A_WorkingDir . "\Artemis Interface\Artemis")
 	updateRGBProfile()
@@ -377,10 +446,11 @@ Pause:: {
 +Volume_Up::
 Volume_Down::
 Volume_Up:: {
-	if (!A_TimeSincePriorHotkey || A_TimeSincePriorHotkey < 15)
-		return
+	; if (!A_TimeSincePriorHotkey || A_TimeSincePriorHotkey < 15)
+	; 	return
 	device := getAudioDeviceFromModifier(ThisHotkey)
-	setVolume(getVolume(device.id) + (InStr(ThisHotkey, "Up",, 8) ? 2 : -2) * (A_TimeSincePriorHotkey < 100 ? 2 : 1), device.id)
+	; setVolume(getVolume(device.id) + (InStr(ThisHotkey, "Up",, 8) ? 2 : -2) * (A_TimeSincePriorHotkey < 100 ? 2 : 1), device.id)
+	setVolume(getVolume(device.id) + (InStr(ThisHotkey, "Up", , 8) ? 2 : -2) * 1, device.id)
 }
 
 ; Volume Mute: Mute the respective SteelSeries Virtual Audio Device (Game, Chat, and Media)
@@ -408,10 +478,25 @@ ScrollLock:: {
 	updateRGBProfile()
 }
 
+~^Space:: {
+	if (WinGetProcessName("A") != "Unity.exe")
+		return
+
+	global unityProjectTabDocked
+
+	if (unityProjectTabDocked) {
+		unityProjectTabDocked := false
+		Send("^+{F11}")
+	} else {
+		unityProjectTabDocked := true
+		Send("^+{F10}")
+	}
+}
+
 ;@Ahk2Exe-IgnoreBegin
 ; Context/Menu Key: Debug purposes
 AppsKey:: {
-	RunWait("PowerShell -Command `"(Get-PnpDevice -Class 'Bluetooth' -FriendlyName 'WH-1000XM5' | Get-PnpDeviceProperty -KeyName 'DEVPKEY_Device_PowerData').Data > '" . A_WorkingDir . "\Wyvern\debug.txt'`"",, "Hide")
+	RunWait("PowerShell -Command `"(Get-PnpDevice -Class 'Bluetooth' -FriendlyName 'WH-1000XM5' | Get-PnpDeviceProperty -KeyName 'DEVPKEY_Device_PowerData').Data > '" . A_WorkingDir . "\Wyvern\debug.txt'`"", , "Hide")
 	data := FileRead(A_WorkingDir . "\Wyvern\debug.txt")
 	MsgBox(data)
 }
@@ -441,6 +526,11 @@ AppsKey:: {
 AppsKey:: {
 }
 */
+
+SendHotkey(hotkeyString) {
+	SendLevel(1)
+	SendEvent(hotkeyString)
+}
 
 pasteFile(path) {
 	clipboard := ClipboardAll()
@@ -475,7 +565,7 @@ clicker(options) {
 
 ; Activates the window the mouse is hovering over
 activateHoveredWindow() {
-	MouseGetPos(,, &hoveredWinHWND)
+	MouseGetPos(, , &hoveredWinHWND)
 	WinActivate(hoveredWinHWND)
 	return WinGetProcessName(hoveredWinHWND)
 }
@@ -488,7 +578,7 @@ clearReplPID(*) {
 updateRGBProfile() {
 	; TODO: add param which starts artemis if it's closed?
 	; TODO: save PID and kill old node process if function is called multiple times before it can update the webserver (prevents race conditions and ensures the most recent process wins)
-	Run(A_ComSpec . " /c node `"" . A_WorkingDir . "\Artemis Interface\main.js`" profile=" . (blackout ? "blackout" : rgbProfIndex) . "overlay=" . rgbOverlayFlags,, "Hide")
+	Run(A_ComSpec . " /c node `"" . A_WorkingDir . "\Artemis Interface\main.js`" profile=" . (blackout ? "blackout" : rgbProfIndex) . "overlay=" . rgbOverlayFlags, , "Hide")
 }
 
 ; Schedules alarms throughout the day.
@@ -511,9 +601,11 @@ closeLiveCodingConsole() {
 	consoleHWND := WinWait("ahk_exe LiveCodingConsole.exe")
 	WinActivate(consoleHWND)
 
-	while (WinActive(consoleHWND)) {
-		Sleep(5000)
-	}
+	bBreakLoop := true
+	Loop {
+		WinWaitNotActive(consoleHWND)
+		bBreakLoop := WinWaitActive(consoleHWND, , 5) == 0
+	} Until (bBreakLoop) ; WinWaitActive returns 0 if it times out
 
 	if (WinExist(consoleHWND)) {
 		WinClose(consoleHWND)
@@ -635,7 +727,7 @@ testStringFlag(str, flag) {
 }
 
 getAudioDeviceFromId(id) {
-	return {id: id, name: getDeviceNickname(id)}
+	return { id: id, name: getDeviceNickname(id) }
 }
 
 getAudioDeviceFromModifier(modifier) {
@@ -650,7 +742,7 @@ getAudioDeviceFromModifier(modifier) {
 			device := AudioDevices.Media
 	}
 
-	return {id: device, name: getDeviceNickname(device)}
+	return { id: device, name: getDeviceNickname(device) }
 }
 
 getDeviceNickname(id) {
@@ -687,7 +779,7 @@ getVolume(deviceId) {
 
 setVolume(volume, deviceId, display := true) {
 	try {
-		SoundSetVolume(Round(volume / 2) * 2,, deviceId)
+		SoundSetVolume(Round(volume / 2) * 2, , deviceId)
 	} catch {
 		SoundSetVolume(Round(volume / 2) * 2)
 	}
@@ -706,7 +798,7 @@ isDeviceMuted(deviceId) {
 
 setDeviceMuted(isMuted, deviceId, display := true) {
 	try {
-		SoundSetMute(isMuted,, deviceId)
+		SoundSetMute(isMuted, , deviceId)
 	} catch {
 		SoundSetMute(true)
 	}
@@ -715,29 +807,39 @@ setDeviceMuted(isMuted, deviceId, display := true) {
 	}
 }
 
-; Toggles the following settings:
+; Toggles RDP display settings
+toggleRDPDisplaySettings(*) {
+	global rdpDisplayMode := !rdpDisplayMode
+	setRDPDisplaySettings()
+}
+
+; Sets the following settings:
 ; - Extend <-> Internal Monitor
 ; - HDR On <-> Off
 ; - 1440p <-> 1080p
-toggleRDPDisplaySettings(*) {
-	global rdpDisplayMode := !rdpDisplayMode
+setRDPDisplaySettings(*) {
+	; Send("#!b") ; Toggle HDR
+	static initialized := false
 
-	Send("#!b") ; Toggle HDR
 	if (rdpDisplayMode) {
 		; Set display to main monitor only
 		RunWait("C:\Windows\System32\DisplaySwitch.exe /internal")
 		setDisplayResolution(1920, 1080)
 
-		A_TrayMenu.Insert("5&", "Prev Virtual Desktop", (*) => Send("^#{Left}"))
-		A_TrayMenu.Insert("6&", "Next Virtual Desktop", (*) => Send("^#{Right}"))
+		A_TrayMenu.Insert("6&", "Prev Virtual Desktop", (*) => Send("^#{Left}"))
+		A_TrayMenu.Insert("7&", "Next Virtual Desktop", (*) => Send("^#{Right}"))
 	} else {
 		; Extend displays
 		RunWait("C:\Windows\System32\DisplaySwitch.exe /extend")
 		setDisplayResolution(2560, 1440)
 
-		A_TrayMenu.Delete("6&")
-		A_TrayMenu.Delete("5&")
+		if (initialized) {
+			A_TrayMenu.Delete("Prev Virtual Desktop")
+			A_TrayMenu.Delete("Next Virtual Desktop")
+		}
 	}
+
+	initialized := true
 }
 
 ; Heck if I know
@@ -759,13 +861,42 @@ setDisplayResolution(width, height) {
 		MsgBox("Failed to set display resolution!")
 }
 
-; Map right modifier keys to left ones
 #HotIf rdpDisplayMode
+
+; Map RAlt to LWin
 RAlt::LWin
-RControl::LAlt
+
+; Map single-tap RShift to short-press F15, and double-tap to long-press F15
+RShift:: {
+	static shortPress := () => SendHotkey("{F15 Down}{F15 Up}")
+	static down := () => SendHotkey("{F15 Down}")
+	static up := () => SendHotkey("{F15 Up}")
+
+	if (A_TimeSincePriorHotkey != "" && A_TimeSincePriorHotkey < 200 && A_PriorHotkey == A_ThisHotkey) {
+		SetTimer(shortPress, 0)
+		SetTimer(down, -1)
+		SetTimer(up, -500)
+	} else {
+		SetTimer(up, -1)
+		SetTimer(shortPress, -200)
+	}
+}
+
+; Map RCtrl + Click to F14
+>^LButton:: SendHotkey("{F14 Down}{F14 Up}")
+
+; Map XButton1 to Ctrl+F14
+XButton1:: SendHotkey("{Ctrl Down}{F14 Down}{F14 Up}{Ctrl Up}")
+
+; Map RCtrl + Right Click to F16
+>^RButton:: SendHotkey("{F16 Down}{F16 Up}")
+
+; Map XButton2 to F14
+XButton2:: SendHotkey("{F14 Down}{F14 Up}")
+
 #HotIf
 
 ; Open VSCode to edit Wyvern
 editWyvern(*) {
-	Run("cmd /c cd `"" . A_WorkingDir . "\Wyvern`" & code .",, "Hide")
+	Run("cmd /c cd `"" . A_WorkingDir . "\Wyvern`" & code .", , "Hide")
 }
